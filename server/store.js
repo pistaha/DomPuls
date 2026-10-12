@@ -5,7 +5,17 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {HttpError} = require('./auth');
 const WINDOW = 20 * 60 * 1000;
-const CATEGORY = 'Нет холодной воды';
+const CATEGORIES = [
+  {name:'Нет холодной воды',icon:'problem-cold-water.svg'},
+  {name:'Нет горячей воды',icon:'problem-hot-water.svg'},
+  {name:'Протечка',icon:'problem-leak.svg'},
+  {name:'Нет электричества',icon:'problem-electricity.svg'},
+  {name:'Нет отопления',icon:'problem-heating.svg'},
+  {name:'Не работает лифт',icon:'problem-elevator.svg'},
+  {name:'Другая проблема',icon:'problem-other.svg'}
+];
+const CATEGORY = CATEGORIES[0].name;
+const CATEGORY_NAMES = new Set(CATEGORIES.map(category=>category.name));
 const TITLE = 'Похожие обращения / возможный общий инцидент';
 const STATUSES = ['Проверяется', 'Мастер вызван', 'Устранено'];
 class Store {
@@ -58,7 +68,7 @@ class Store {
   }
   add(user, input, now = Date.now()) {
     const allowed = ['requestId','buildingId','zoneId','place','category','description'];
-    if (!input || Object.keys(input).some(k => !allowed.includes(k)) || input.category !== CATEGORY ||
+    if (!input || Object.keys(input).some(k => !allowed.includes(k)) || !CATEGORY_NAMES.has(input.category) ||
       typeof input.description !== 'string' || !input.description.trim() || input.description.trim().length > 300 ||
       typeof input.requestId !== 'string' || !/^[a-f0-9-]{36}$/i.test(input.requestId)) throw new HttpError(400, 'Проверьте категорию, место и описание (1–300 символов).');
     const label = this.location(input), description = input.description.trim();
@@ -71,18 +81,18 @@ class Store {
       }
       if (this.db.prepare('SELECT COUNT(*) n FROM reports WHERE user_key=? AND created_at>=?').get(user, now - WINDOW).n >= 20) throw new HttpError(429, 'Слишком много обращений. Подождите 20 минут.');
       const id = randomUUID();
-      const key = [input.buildingId, input.zoneId, CATEGORY];
+      const key = [input.buildingId, input.zoneId, input.category];
       let incident = this.reportedPlace
         ? this.db.prepare(`SELECT i.id FROM incidents i WHERE building_id=? AND zone_id=? AND category=? AND status!='Устранено'
             AND (SELECT MIN(created_at) FROM reports WHERE incident_id=i.id)>=?
             AND (SELECT MAX(created_at) FROM reports WHERE incident_id=i.id)<=? ORDER BY created_at DESC LIMIT 1`).get(...key,now-WINDOW,now)
         : this.db.prepare("SELECT id FROM incidents WHERE building_id=? AND zone_id=? AND category=? AND status!='Устранено'").get(...key);
-      this.db.prepare('INSERT INTO reports VALUES (?,?,?,?,?,?,?,?,?,?,?)').run(id,user,input.requestId,input.buildingId,input.zoneId,label,input.place,CATEGORY,description,now,incident?.id || null);
+      this.db.prepare('INSERT INTO reports VALUES (?,?,?,?,?,?,?,?,?,?,?)').run(id,user,input.requestId,input.buildingId,input.zoneId,label,input.place,input.category,description,now,incident?.id || null);
       if (!incident) {
         const count = this.db.prepare('SELECT COUNT(DISTINCT user_key) n FROM reports WHERE building_id=? AND zone_id=? AND category=? AND incident_id IS NULL AND created_at BETWEEN ? AND ?').get(...key,now-WINDOW,now).n;
         if (count >= 3) {
           incident = {id: randomUUID()};
-          this.db.prepare('INSERT INTO incidents VALUES (?,?,?,?,?,?,?,?)').run(incident.id,...key.slice(0,2),label,CATEGORY,'Проверяется',now,now);
+          this.db.prepare('INSERT INTO incidents VALUES (?,?,?,?,?,?,?,?)').run(incident.id,...key.slice(0,2),label,input.category,'Проверяется',now,now);
           this.db.prepare('INSERT INTO history(incident_id,status,at) VALUES (?,?,?)').run(incident.id,'Проверяется',now);
           this.db.prepare('UPDATE reports SET incident_id=? WHERE building_id=? AND zone_id=? AND category=? AND incident_id IS NULL AND created_at BETWEEN ? AND ?').run(incident.id,...key,now-WINDOW,now);
         }
@@ -163,7 +173,7 @@ class Store {
       WHERE r.user_key=? AND r.building_id=? ORDER BY r.created_at DESC`).all(user,buildingId).map(r => ({
         id:r.id,zoneId:r.zone_id,zoneLabel:r.zone_label,place:r.place,category:r.category,description:r.description,createdAt:r.created_at,
         incidentId:r.incident_id,status:r.status,expired:!r.incident_id && now-r.created_at>WINDOW,
-        similarResidents:pending.find(p => p.zoneId===r.zone_id)?.uniqueCount || 0
+        similarResidents:pending.find(p => p.zoneId===r.zone_id && p.category===r.category)?.uniqueCount || 0
       }));
     return {incidents,pending,mine};
   }
@@ -183,4 +193,4 @@ function decodeCursor(cursor) {
     return {createdAt:value[0],id:value[1]};
   } catch (_) {throw new HttpError(400,'Некорректный курсор страницы.');}
 }
-module.exports = {Store,WINDOW,CATEGORY,TITLE,STATUSES};
+module.exports = {Store,WINDOW,CATEGORY,CATEGORIES,TITLE,STATUSES};

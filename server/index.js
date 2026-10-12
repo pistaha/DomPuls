@@ -4,7 +4,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const {loadConfig,ROOT} = require('./config');
 const {HttpError,verifyInitData,constantEqual,userKey,Sessions} = require('./auth');
-const {Store} = require('./store');
+const {Store,CATEGORIES} = require('./store');
 const {createBot} = require('../bot/handler');
 const LOOPBACK = new Set(['127.0.0.1','::1','::ffff:127.0.0.1']);
 async function body(req) {
@@ -96,7 +96,7 @@ function createApp(config, options = {}) {
         }
         if (url.pathname==='/api/config' && req.method==='GET') {
           const buildings=currentSession?config.topology.buildings.filter(b=>currentSession.buildingIds?.includes(b.id)):config.topology.buildings;
-          return json(res,200,{development:config.development,synthetic:config.topology.synthetic,grouping:config.topology.grouping||'zone',note:config.topology.note,buildings,maxConfigured:!!(config.botToken && config.miniAppUrl.startsWith('https://')),maxAppUrl:config.botUsername?`https://max.ru/${config.botUsername}?startapp`:null});
+          return json(res,200,{development:config.development,synthetic:config.topology.synthetic,grouping:config.topology.grouping||'zone',note:config.topology.note,categories:CATEGORIES,buildings,maxConfigured:!!(config.botToken && config.miniAppUrl.startsWith('https://')),maxAppUrl:config.botUsername?`https://max.ru/${config.botUsername}?startapp`:null});
         }
         if (url.pathname==='/api/session' && req.method==='GET') return json(res,200,sessionView(sessions.get(req)));
         if (url.pathname==='/api/session' && req.method==='POST') {
@@ -134,7 +134,7 @@ function createApp(config, options = {}) {
       }
       if (!['GET','HEAD'].includes(req.method)) throw new HttpError(405,'Метод не поддерживается.');
       // Explicit allowlist: never serve source folders, .env, SQLite or the repository root.
-      const files={'/':'index.html','/index.html':'index.html','/styles.css':'styles.css','/demo.css':'demo.css','/pilot.css':'pilot.css','/pilot.js':'pilot.js','/bridge.js':'bridge.js','/site-prototype':'site-prototype.html','/site-prototype.html':'site-prototype.html','/site-prototype.css':'site-prototype.css','/site-prototype.js':'site-prototype.js','/brand-mark.svg':'brand-mark.svg','/demo':'demo.html','/demo.html':'demo.html','/app.js':'app.js','/model.js':'model.js'};
+      const files={'/':'index.html','/index.html':'index.html','/styles.css':'styles.css','/demo.css':'demo.css','/pilot.css':'pilot.css','/pilot.js':'pilot.js','/bridge.js':'bridge.js','/site-prototype':'site-prototype.html','/site-prototype.html':'site-prototype.html','/site-prototype.css':'site-prototype.css','/site-prototype.js':'site-prototype.js','/brand-mark.svg':'brand-mark.svg','/refresh.svg':'refresh.svg','/building.svg':'building.svg','/problem-cold-water.svg':'problem-cold-water.svg','/problem-hot-water.svg':'problem-hot-water.svg','/problem-leak.svg':'problem-leak.svg','/problem-electricity.svg':'problem-electricity.svg','/problem-heating.svg':'problem-heating.svg','/problem-elevator.svg':'problem-elevator.svg','/problem-other.svg':'problem-other.svg','/demo':'demo.html','/demo.html':'demo.html','/app.js':'app.js','/model.js':'model.js'};
       const filename=files[url.pathname];if (!filename) throw new HttpError(404,'Страница не найдена.');
       if (['demo.html','app.js','model.js'].includes(filename)) requireSession(req,true);
       const data=await fs.readFile(path.join(ROOT,filename));
