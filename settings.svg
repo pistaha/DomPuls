@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" role="img" aria-labelledby="title desc" focusable="false">
+  <title id="title">Настройки</title>
+  <desc id="desc">Симметричная шестерёнка с круглым центром.</desc>
+  <path d="M10.02 5.08 L10.19 3.49 L13.81 3.49 L13.98 5.08 L15.49 5.70 L16.74 4.70 L19.30 7.26 L18.30 8.51 L18.92 10.02 L20.51 10.19 L20.51 13.81 L18.92 13.98 L18.30 15.49 L19.30 16.74 L16.74 19.30 L15.49 18.30 L13.98 18.92 L13.81 20.51 L10.19 20.51 L10.02 18.92 L8.51 18.30 L7.26 19.30 L4.70 16.74 L5.70 15.49 L5.08 13.98 L3.49 13.81 L3.49 10.19 L5.08 10.02 L5.70 8.51 L4.70 7.26 L7.26 4.70 L8.51 5.70 Z" stroke="#758196" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="12" cy="12" r="3.1" stroke="#2878F0" stroke-width="1.8"/>
+</svg>
